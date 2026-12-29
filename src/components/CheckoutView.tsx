@@ -1,6 +1,18 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Loader2, MessageCircle, ShieldCheck, Tag } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
 import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Copy,
+  Loader2,
+  MessageCircle,
+  ShieldCheck,
+  Smartphone,
+  Tag,
+} from 'lucide-react';
+import {
+  buildUpiPaymentUri,
   buildWhatsAppUrl,
   formatDateIN,
   formatINR,
@@ -8,12 +20,7 @@ import {
   isValidIndianPhone,
   normalizeIndianPhone,
 } from '../lib/supabase';
-import { loadRazorpayScript } from '../lib/razorpay';
-import {
-  createRazorpayOrder,
-  placeOrder,
-  verifyRazorpayPayment,
-} from '../services/storeService';
+import { placeOrder } from '../services/storeService';
 import type {
   CartItem,
   Coupon,
@@ -177,122 +184,13 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
         notes: notes.trim(),
       });
 
-      // Cash on Delivery finishes immediately
-      if (paymentMethod === 'COD') {
-        onToast('success', `Order ${created.order_number} placed (Cash on Delivery).`);
-        onOrderPlaced(created);
-        return;
-      }
-
-      // Online payment via Razorpay Checkout (UPI / GPay / PhonePe / Cards / NetBanking)
-      const sdkReady = await loadRazorpayScript();
-      if (!sdkReady || !window.Razorpay) {
-        onToast(
-          'info',
-          `Order ${created.order_number} saved as Pending. Could not load Razorpay — you can confirm payment on WhatsApp.`
-        );
-        onOrderPlaced(created);
-        return;
-      }
-
-      let rzpInit;
-      try {
-        rzpInit = await createRazorpayOrder(created.order_number);
-      } catch (initErr) {
-        onToast(
-          'error',
-          initErr instanceof Error
-            ? `Order ${created.order_number} saved as Pending. ${initErr.message}`
-            : `Order ${created.order_number} saved as Pending. Online payment could not start.`
-        );
-        onOrderPlaced(created);
-        return;
-      }
-
-      const contactDigits = created.customer_phone.replace(/\D/g, '');
-      const contact10 = contactDigits.length >= 10 ? contactDigits.slice(-10) : contactDigits;
-
-      await new Promise<void>((resolve) => {
-        const options = {
-          key: rzpInit.key_id,
-          order_id: rzpInit.razorpay_order_id,
-          amount: rzpInit.amount,
-          currency: rzpInit.currency,
-          name: settings.brand_name || 'Shantit Kranti',
-          description: `Order ${created.order_number}`,
-          image: `${window.location.origin}/assets/shantit-kranti-mark.png`,
-          prefill: {
-            name: created.customer_name,
-            email: created.customer_email || undefined,
-            contact: contact10 ? `+91${contact10}` : undefined,
-          },
-          theme: { color: '#D9480F' },
-          config:
-            paymentMethod === 'UPI'
-              ? {
-                  display: {
-                    blocks: {
-                      upi_first: {
-                        name: 'Pay via UPI / QR (Fastest)',
-                        instruments: [{ method: 'upi' }],
-                      },
-                    },
-                    sequence: ['block.upi_first'],
-                    preferences: { show_default_blocks: true },
-                  },
-                }
-              : undefined,
-          handler: async (res: {
-            razorpay_order_id: string;
-            razorpay_payment_id: string;
-            razorpay_signature: string;
-          }) => {
-            try {
-              const verified = await verifyRazorpayPayment({
-                order_number: created.order_number,
-                razorpay_order_id: res.razorpay_order_id,
-                razorpay_payment_id: res.razorpay_payment_id,
-                razorpay_signature: res.razorpay_signature,
-                payment_method: paymentMethod,
-              });
-              onToast('success', `Payment confirmed! Order ${created.order_number} is Paid.`);
-              onOrderPlaced({
-                ...created,
-                payment_status: verified.payment_status,
-                notes: [created.notes, `Razorpay ID: ${verified.razorpay_payment_id}`]
-                  .filter(Boolean)
-                  .join(' · '),
-              });
-            } catch (verErr) {
-              onToast(
-                'error',
-                verErr instanceof Error
-                  ? `Payment received, verification pending: ${verErr.message}`
-                  : 'Payment received, verification pending. Share your order ID on WhatsApp.'
-              );
-              onOrderPlaced(created);
-            } finally {
-              resolve();
-            }
-          },
-          modal: {
-            ondismiss: () => {
-              onToast(
-                'info',
-                `Payment cancelled — order ${created.order_number} is saved as Pending. You can complete payment via WhatsApp.`
-              );
-              onOrderPlaced(created);
-              resolve();
-            },
-          },
-        };
-
-        const rzp = new window.Razorpay!(options);
-        rzp.on('payment.failed', () => {
-          onToast('error', 'Payment failed in Razorpay. Please try UPI / another method or pay via WhatsApp.');
-        });
-        rzp.open();
-      });
+      onToast(
+        'success',
+        paymentMethod === 'COD'
+          ? `Order ${created.order_number} placed (Cash on Delivery).`
+          : `Order ${created.order_number} placed. Complete free UPI payment below.`
+      );
+      onOrderPlaced(created);
     } catch (err) {
       onToast('error', err instanceof Error ? err.message : 'Could not place order.');
     } finally {
@@ -471,18 +369,12 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
             <h2 className="text-base font-bold text-zinc-900 font-display">
               2. Payment Method
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
                 {
                   id: 'UPI' as PaymentMethod,
-                  title: 'UPI / QR (Razorpay)',
-                  desc: 'Pay instantly via GPay, PhonePe, Paytm or QR',
-                  disabled: false,
-                },
-                {
-                  id: 'RAZORPAY' as PaymentMethod,
-                  title: 'Card / NetBanking',
-                  desc: 'Secure Razorpay — Cards, NetBanking & Wallets',
+                  title: 'UPI / QR Code (0% Fee)',
+                  desc: 'Scan QR or pay directly via GPay, PhonePe, Paytm',
                   disabled: false,
                 },
                 {
@@ -613,18 +505,18 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
             {submitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                {paymentMethod === 'COD' ? 'Placing Order...' : 'Opening Razorpay...'}
+                Placing Order...
               </>
             ) : paymentMethod === 'COD' ? (
               `Place Order · ${formatINR(summary.total)}`
             ) : (
-              `Pay Securely · ${formatINR(summary.total)}`
+              `Continue to UPI QR · ${formatINR(summary.total)}`
             )}
           </button>
 
           <p className="flex items-center gap-1.5 text-[11px] text-zinc-500">
             <ShieldCheck className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-            Secured by Razorpay · Digital proof shared on your +91 WhatsApp number before printing.
+            Direct UPI QR & WhatsApp proof confirmation · 0% gateway fees.
           </p>
         </div>
       </form>
@@ -635,9 +527,70 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
 export const OrderSuccessView: React.FC<{
   order: Order;
   whatsappNumber?: string;
+  upiId?: string;
+  upiQrUrl?: string;
+  brandName?: string;
   onContinue: () => void;
   onTrack: () => void;
-}> = ({ order, whatsappNumber, onContinue, onTrack }) => {
+}> = ({
+  order,
+  whatsappNumber,
+  upiId,
+  upiQrUrl,
+  brandName = 'Shantit Kranti',
+  onContinue,
+  onTrack,
+}) => {
+  const [generatedQr, setGeneratedQr] = useState<string>('');
+  const [copiedUpi, setCopiedUpi] = useState(false);
+  const [utrNumber, setUtrNumber] = useState('');
+
+  const showUpiPanel = order.payment_method !== 'COD' && order.payment_status !== 'Paid';
+  const cleanUpiId = (upiId || '').trim();
+  const upiUri = useMemo(
+    () =>
+      buildUpiPaymentUri({
+        upiId: cleanUpiId,
+        payeeName: brandName,
+        amount: order.total_inr,
+        note: `Order ${order.order_number}`,
+      }),
+    [cleanUpiId, brandName, order.total_inr, order.order_number]
+  );
+
+  useEffect(() => {
+    let active = true;
+    if (!showUpiPanel || upiQrUrl || !upiUri) {
+      setGeneratedQr('');
+      return;
+    }
+    QRCode.toDataURL(upiUri, {
+      width: 240,
+      margin: 2,
+      color: { dark: '#111827', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (active) setGeneratedQr(url);
+      })
+      .catch(() => {
+        if (active) setGeneratedQr('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [showUpiPanel, upiQrUrl, upiUri]);
+
+  const handleCopyUpi = async () => {
+    if (!cleanUpiId) return;
+    try {
+      await navigator.clipboard.writeText(cleanUpiId);
+      setCopiedUpi(true);
+      window.setTimeout(() => setCopiedUpi(false), 2000);
+    } catch {
+      // Clipboard blocked on insecure context
+    }
+  };
+
   const itemsSummary = order.items
     .map((it) => {
       const custom = it.customText ? ` [Text: "${it.customText}"]` : '';
@@ -651,6 +604,7 @@ export const OrderSuccessView: React.FC<{
     `Phone: ${order.customer_phone}`,
     `City: ${order.city}, ${order.state} ${order.pincode}`,
     `Payment: ${order.payment_method} (${order.payment_status})`,
+    ...(utrNumber.trim() ? [`UPI UTR / Ref: ${utrNumber.trim()}`] : []),
     '',
     'Items:',
     itemsSummary,
@@ -659,18 +613,22 @@ export const OrderSuccessView: React.FC<{
   ].join('\n');
 
   const waUrl = buildWhatsAppUrl(whatsappNumber, waMessage);
+  const qrImageSrc = (upiQrUrl || '').trim() || generatedQr;
 
   return (
-    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-12 lg:py-16">
+    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-10 lg:py-14">
       <div className="rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 text-center">
         <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
           <CheckCircle2 className="w-6 h-6" />
         </div>
         <h1 className="mt-4 text-2xl font-bold text-zinc-900 font-display">
-          Order Confirmed
+          {showUpiPanel ? 'Order Saved — Complete UPI Payment' : 'Order Confirmed'}
         </h1>
         <p className="mt-1.5 text-sm text-zinc-600">
-          Thank you, {order.customer_name}. We have received your order and queued it for proof review.
+          Thank you, {order.customer_name}.{' '}
+          {showUpiPanel
+            ? `Pay ${formatINR(order.total_inr)} directly via UPI (0% fee) and send your screenshot on WhatsApp.`
+            : 'We have received your order and queued it for dispatch.'}
         </p>
 
         <div className="mt-6 rounded-xl bg-[#FAFAFA] border border-zinc-200 p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 text-left">
@@ -702,6 +660,80 @@ export const OrderSuccessView: React.FC<{
           </div>
         </div>
 
+        {/* Direct 0% Fee UPI QR & Deep-Link Card */}
+        {showUpiPanel && (
+          <div className="mt-6 rounded-xl border border-zinc-200 bg-[#FAFAFA] p-5 sm:p-6 text-center space-y-4">
+            <p className="text-sm font-bold text-zinc-900 font-display">
+              Scan &amp; Pay {formatINR(order.total_inr)} via any UPI App
+            </p>
+
+            {qrImageSrc ? (
+              <div className="inline-block rounded-xl border border-zinc-200 bg-white p-3">
+                <img
+                  src={qrImageSrc}
+                  alt={`UPI QR code to pay ${formatINR(order.total_inr)} for order ${order.order_number}`}
+                  className="w-48 h-48 sm:w-52 sm:h-52 object-contain mx-auto"
+                />
+                {!upiQrUrl && (
+                  <p className="mt-2 text-[11px] text-zinc-500">
+                    Exact amount &amp; Order ID pre-filled
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-dashed border-zinc-300 bg-white px-4 py-5 text-xs text-zinc-600 max-w-md mx-auto">
+                Tap <strong>Send Order on WhatsApp</strong> below and our team will reply immediately with our direct UPI QR code for {formatINR(order.total_inr)}.
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {upiUri && (
+                <a
+                  href={upiUri}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#D9480F] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#C2410C] transition-colors min-h-[44px]"
+                >
+                  <Smartphone className="w-4 h-4" />
+                  Pay {formatINR(order.total_inr)} via UPI App
+                </a>
+              )}
+              {cleanUpiId && (
+                <button
+                  type="button"
+                  onClick={() => void handleCopyUpi()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-xs font-semibold font-mono text-zinc-900 hover:bg-zinc-50 min-h-[44px]"
+                >
+                  {copiedUpi ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-zinc-500" />
+                      {cleanUpiId}
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+
+            {(qrImageSrc || cleanUpiId) && (
+              <div className="max-w-sm mx-auto text-left pt-1">
+                <label className="block text-[11px] font-medium text-zinc-600 mb-1">
+                  UPI UTR / Transaction Ref (optional — included in WhatsApp message)
+                </label>
+                <input
+                  type="text"
+                  value={utrNumber}
+                  onChange={(e) => setUtrNumber(e.target.value)}
+                  placeholder="e.g. 436512345678"
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-zinc-900 min-h-[40px]"
+                />
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {waUrl && (
             <a
@@ -711,7 +743,7 @@ export const OrderSuccessView: React.FC<{
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors min-h-[44px]"
             >
               <MessageCircle className="w-4 h-4" />
-              Send Order on WhatsApp
+              {showUpiPanel ? 'Send Order & Payment on WhatsApp' : 'Send Order on WhatsApp'}
             </a>
           )}
           <button
@@ -731,7 +763,9 @@ export const OrderSuccessView: React.FC<{
         </div>
         {waUrl && (
           <p className="mt-3 text-[11px] text-zinc-500">
-            Tap WhatsApp above to notify our team immediately for faster proof approval.
+            {showUpiPanel
+              ? 'After paying, share the payment screenshot on WhatsApp so we can confirm and start printing right away.'
+              : 'Tap WhatsApp above to notify our team immediately for faster dispatch.'}
           </p>
         )}
       </div>

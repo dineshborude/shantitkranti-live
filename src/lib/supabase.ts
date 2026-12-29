@@ -127,3 +127,22 @@ export function buildWhatsAppUrl(phone: string | undefined | null, message: stri
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
+export function buildUpiPaymentUri(opts: {
+  upiId: string;
+  payeeName: string;
+  amount: number;
+  note: string;
+}): string | null {
+  const pa = (opts.upiId || '').trim();
+  if (!pa || !pa.includes('@')) return null;
+  const params = new URLSearchParams({
+    pa,
+    pn: (opts.payeeName || 'Shantit Kranti').trim(),
+    am: Number(opts.amount || 0).toFixed(2),
+    cu: 'INR',
+    tn: (opts.note || 'Order Payment').trim().slice(0, 50),
+  });
+  return `upi://pay?${params.toString()}`;
+}
+
+

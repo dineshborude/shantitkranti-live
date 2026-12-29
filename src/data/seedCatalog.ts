@@ -16,6 +16,8 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   free_shipping_threshold_inr: 999,
   standard_shipping_inr: 79,
   cod_enabled: true,
+  upi_id: '',
+  upi_qr_url: '',
 };
 
 export const SEED_CATEGORIES: Category[] = [

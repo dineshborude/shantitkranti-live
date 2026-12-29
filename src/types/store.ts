@@ -213,6 +213,8 @@ export interface StoreSettings {
   free_shipping_threshold_inr: number;
   standard_shipping_inr: number;
   cod_enabled: boolean;
+  upi_id?: string;
+  upi_qr_url?: string;
 }
 
 export type AppRoute =

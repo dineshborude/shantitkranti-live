@@ -140,8 +140,13 @@ create table if not exists public.store_settings (
   free_shipping_threshold_inr numeric(10, 2) not null default 999,
   standard_shipping_inr numeric(10, 2) not null default 79,
   cod_enabled boolean not null default true,
+  upi_id text not null default '',
+  upi_qr_url text not null default '',
   updated_at timestamptz not null default now()
 );
+
+alter table public.store_settings add column if not exists upi_id text not null default '';
+alter table public.store_settings add column if not exists upi_qr_url text not null default '';
 
 -- Indexes for fast catalog & order queries
 create index if not exists idx_products_category on public.products(category_slug);

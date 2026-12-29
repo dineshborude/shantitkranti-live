@@ -355,6 +355,9 @@ export default function App() {
           <OrderSuccessView
             order={lastOrder}
             whatsappNumber={settings.whatsapp_number}
+            upiId={settings.upi_id}
+            upiQrUrl={settings.upi_qr_url}
+            brandName={settings.brand_name}
             onContinue={() => navigate({ view: 'shop' })}
             onTrack={() => navigate({ view: 'track' })}
           />

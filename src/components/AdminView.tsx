@@ -1003,6 +1003,60 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-mono min-h-[42px]"
                 />
               </div>
+              <div className="sm:col-span-2 pt-2 border-t border-zinc-100">
+                <label className="block text-xs font-medium text-zinc-700 mb-1">
+                  UPI ID (auto-generates QR code &amp; GPay/PhonePe pay button · 0% fee)
+                </label>
+                <input
+                  value={settingsDraft.upi_id || ''}
+                  onChange={(e) => setSettingsDraft((s) => ({ ...s, upi_id: e.target.value }))}
+                  placeholder="e.g. 9021948783@ybl or shantitkranti@okicici"
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-mono min-h-[42px]"
+                />
+              </div>
+              <div className="sm:col-span-2 space-y-2">
+                <label className="block text-xs font-medium text-zinc-700">
+                  Custom UPI QR Image (optional — overrides auto-generated QR)
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  {settingsDraft.upi_qr_url && (
+                    <img
+                      src={settingsDraft.upi_qr_url}
+                      alt="Uploaded UPI QR"
+                      className="w-16 h-16 rounded-lg border border-zinc-200 object-contain bg-white p-1"
+                    />
+                  )}
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 cursor-pointer min-h-[40px]">
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    {settingsDraft.upi_qr_url ? 'Replace QR Image' : 'Upload QR Screenshot'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const url = await uploadImageFile(file, 'product-images');
+                          setSettingsDraft((s) => ({ ...s, upi_qr_url: url }));
+                          onToast('success', 'QR image uploaded. Click Save Settings to apply.');
+                        } catch (err) {
+                          onToast('error', err instanceof Error ? err.message : 'QR upload failed.');
+                        }
+                      }}
+                    />
+                  </label>
+                  {settingsDraft.upi_qr_url && (
+                    <button
+                      type="button"
+                      onClick={() => setSettingsDraft((s) => ({ ...s, upi_qr_url: '' }))}
+                      className="text-xs font-medium text-red-600 hover:underline"
+                    >
+                      Remove QR
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
             <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-800 cursor-pointer">
               <input
