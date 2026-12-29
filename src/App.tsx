@@ -32,6 +32,7 @@ import { AuthView } from './components/AuthView';
 import { CartDrawer } from './components/CartDrawer';
 import { CheckoutView, OrderSuccessView } from './components/CheckoutView';
 import { CorporateView } from './components/CorporateView';
+import { GiftSetBuilderView } from './components/GiftSetBuilderView';
 import { HomeView } from './components/HomeView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { ProductDetailView } from './components/ProductDetailView';
@@ -49,9 +50,16 @@ function isAdminUrl(): boolean {
   return path === '/admin' || hash === '#/admin' || hash === '#admin';
 }
 
+function isGiftSetUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  const hash = window.location.hash.replace(/\/+$/, '').toLowerCase();
+  return path === '/gift-set' || hash === '#/gift-set' || hash === '#gift-set';
+}
+
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(() =>
-    isAdminUrl() ? { view: 'admin' } : { view: 'home' }
+    isAdminUrl() ? { view: 'admin' } : isGiftSetUrl() ? { view: 'gift-set' } : { view: 'home' }
   );
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>(SEED_CATEGORIES);
@@ -142,8 +150,12 @@ export default function App() {
     const syncFromUrl = () => {
       if (isAdminUrl()) {
         setRoute({ view: 'admin' });
+      } else if (isGiftSetUrl()) {
+        setRoute({ view: 'gift-set' });
       } else {
-        setRoute((prev) => (prev.view === 'admin' ? { view: 'home' } : prev));
+        setRoute((prev) =>
+          prev.view === 'admin' || prev.view === 'gift-set' ? { view: 'home' } : prev
+        );
       }
     };
     window.addEventListener('popstate', syncFromUrl);
@@ -160,7 +172,11 @@ export default function App() {
       if (!isAdminUrl()) {
         window.history.pushState({}, '', '/admin');
       }
-    } else if (isAdminUrl()) {
+    } else if (next.view === 'gift-set') {
+      if (!isGiftSetUrl()) {
+        window.history.pushState({}, '', '/gift-set');
+      }
+    } else if (isAdminUrl() || isGiftSetUrl()) {
       window.history.pushState({}, '', '/');
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -337,6 +353,15 @@ export default function App() {
               Back to Catalog
             </button>
           </div>
+        )}
+
+        {route.view === 'gift-set' && (
+          <GiftSetBuilderView
+            onBack={() => navigate({ view: 'home' })}
+            onAddToCart={handleAddToCart}
+            onOpenCorporate={() => navigate({ view: 'corporate' })}
+            onToast={pushToast}
+          />
         )}
 
         {route.view === 'checkout' && (

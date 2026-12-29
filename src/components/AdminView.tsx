@@ -791,6 +791,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               Custom Text: &ldquo;{it.customText}&rdquo;
                             </span>
                           )}
+                          {it.notes && (
+                            <span className="block text-zinc-600 mt-0.5">
+                              {it.notes}
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-3">
                           {it.uploadedImageUrl && (

@@ -221,6 +221,7 @@ export type AppRoute =
   | { view: 'home' }
   | { view: 'shop'; category?: string; query?: string }
   | { view: 'product'; slug: string }
+  | { view: 'gift-set' }
   | { view: 'checkout' }
   | { view: 'order-success'; orderNumber: string }
   | { view: 'track' }

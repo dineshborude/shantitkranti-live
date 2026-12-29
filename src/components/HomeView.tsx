@@ -88,7 +88,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ products, categories, loadin
                 </div>
                 <button
                   type="button"
-                  onClick={() => onNavigate({ view: 'product', slug: 'leather-wallet-keychain-pen-set' })}
+                  onClick={() => onNavigate({ view: 'gift-set' })}
                   className="rounded-lg bg-white px-4 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-100 transition-colors whitespace-nowrap shrink-0"
                 >
                   Customize Gift Set

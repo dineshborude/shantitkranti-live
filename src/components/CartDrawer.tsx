@@ -127,6 +127,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                             Custom: {item.customization.customText || item.customization.uploadedFileName}
                           </p>
                         )}
+                      {item.customization.notes && (
+                        <p className="mt-0.5 text-[11px] text-zinc-500 line-clamp-2">
+                          {item.customization.notes}
+                        </p>
+                      )}
                       <div className="mt-2.5 flex items-center justify-between">
                         <div className="inline-flex items-center rounded-lg border border-zinc-200">
                           <button
