@@ -257,6 +257,22 @@ export async function updateProfile(profileId: string, patch: Partial<Profile>):
 // CATALOG: CATEGORIES & PRODUCTS
 // =============================================================================
 
+function ensureBuiltInCategories(list: Category[]): Category[] {
+  const normalized = list.map((c) =>
+    c.slug === 'graphic-apparel' && c.name === 'Graphic Apparel'
+      ? { ...c, name: 'Ready-Made Collection' }
+      : c
+  );
+  const result = [...normalized];
+  for (const slug of ['graphic-apparel', 'posters']) {
+    if (!result.some((c) => c.slug === slug)) {
+      const fallback = SEED_CATEGORIES.find((c) => c.slug === slug);
+      if (fallback) result.push(fallback);
+    }
+  }
+  return result;
+}
+
 export async function fetchCategories(): Promise<Category[]> {
   const supabase = getSupabase();
   if (supabase) {
@@ -265,9 +281,9 @@ export async function fetchCategories(): Promise<Category[]> {
       .select('*')
       .order('sort_order', { ascending: true });
     if (error) throw new Error(`Failed to load categories: ${error.message}`);
-    return (data as Category[]) || [];
+    return ensureBuiltInCategories((data as Category[]) || []);
   }
-  return getLocalCategories();
+  return ensureBuiltInCategories(getLocalCategories());
 }
 
 export async function createCategory(input: { name: string; description?: string; image_url?: string }): Promise<Category> {
@@ -390,6 +406,22 @@ export async function saveProduct(input: Partial<Product> & { title: string; cat
 
   const supabase = getSupabase();
   if (supabase) {
+    if (input.category_slug === 'graphic-apparel' || input.category_slug === 'posters') {
+      const catMeta = SEED_CATEGORIES.find((c) => c.slug === input.category_slug);
+      if (catMeta) {
+        await supabase.from('categories').upsert(
+          {
+            name: catMeta.name,
+            slug: catMeta.slug,
+            description: catMeta.description,
+            image_url: catMeta.image_url,
+            sort_order: catMeta.sort_order,
+            is_active: true,
+          },
+          { onConflict: 'slug' }
+        );
+      }
+    }
     if (input.id && !input.id.startsWith('prod-')) {
       const { data, error } = await supabase
         .from('products')

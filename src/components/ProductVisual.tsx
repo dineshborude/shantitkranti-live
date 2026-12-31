@@ -134,7 +134,7 @@ export const ProductVisual: React.FC<ProductVisualProps> = ({
 
   return (
     <div
-      className={`relative w-full h-full bg-[#F4F4F5] flex items-center justify-center overflow-hidden ${className}`}
+      className={`relative w-full h-full bg-[#F4F4F5] flex items-center justify-center p-2 overflow-hidden ${className}`}
     >
       {canRenderImg ? (
         <img
@@ -143,10 +143,10 @@ export const ProductVisual: React.FC<ProductVisualProps> = ({
           referrerPolicy="no-referrer"
           loading="lazy"
           onError={() => setFailed(true)}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          className="max-w-full max-h-full w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-[1.03]"
         />
       ) : (
-        <div className="w-full h-full flex flex-col items-center justify-center p-4 bg-gradient-to-br from-zinc-100 to-zinc-200/70">
+        <div className="w-full h-full flex flex-col items-center justify-center p-2 bg-gradient-to-br from-zinc-100 to-zinc-200/70 rounded-lg">
           <ProductSilhouette preset={preset} colorHex={colorHex} />
         </div>
       )}

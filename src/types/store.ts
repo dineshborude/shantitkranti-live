@@ -27,6 +27,8 @@ export interface ProductVariant {
   name: string;
   hex: string;
   sizes: string[];
+  front_image_url?: string;
+  back_image_url?: string;
 }
 
 export interface TierPrice {
@@ -96,6 +98,10 @@ export interface CustomizationData {
   textFont: 'sans' | 'serif' | 'mono';
   uploadedImageUrl: string;
   uploadedFileName: string;
+  printPlacement?: 'front' | 'back' | 'both';
+  backCustomText?: string;
+  backUploadedImageUrl?: string;
+  backUploadedFileName?: string;
   requestProof: boolean;
   notes: string;
 }
@@ -133,6 +139,10 @@ export interface OrderItem {
   customText?: string;
   uploadedImageUrl?: string;
   uploadedFileName?: string;
+  printPlacement?: 'front' | 'back' | 'both';
+  backCustomText?: string;
+  backUploadedImageUrl?: string;
+  backUploadedFileName?: string;
   requestProof?: boolean;
   notes?: string;
 }

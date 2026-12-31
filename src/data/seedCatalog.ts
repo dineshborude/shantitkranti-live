@@ -75,6 +75,24 @@ export const SEED_CATEGORIES: Category[] = [
     sort_order: 6,
     is_active: true,
   },
+  {
+    id: 'cat-graphic-apparel',
+    name: 'Ready-Made Collection',
+    slug: 'graphic-apparel',
+    description: 'Ready-to-ship graphic hoodies, tees, oversized tees, caps & gym vests',
+    image_url: IMG_HOODIE,
+    sort_order: 7,
+    is_active: true,
+  },
+  {
+    id: 'cat-posters',
+    name: 'Posters',
+    slug: 'posters',
+    description: 'Wall posters, framed prints, anime, minimalist & quote art prints',
+    image_url: '',
+    sort_order: 8,
+    is_active: true,
+  },
 ];
 
 export const SEED_COUPONS: Coupon[] = [

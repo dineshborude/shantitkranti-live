@@ -456,7 +456,9 @@ values
   ('Leather & Executive', 'leather', 'Personalized tan leather wallets, passport holders & engraved pens', 3),
   ('Corporate Kits', 'corporate', 'Employee welcome joining kits, diaries, metal stands & magnetic badges', 4),
   ('Photo & Decor', 'decor', 'Acrylic Polaroid frames, LED photo night lamps & custom cushions', 5),
-  ('Desk & Keychains', 'accessories', 'XL mouse pads, metal/MDF keychains, badges & everyday custom merch', 6)
+  ('Desk & Keychains', 'accessories', 'XL mouse pads, metal/MDF keychains, badges & everyday custom merch', 6),
+  ('Ready-Made Collection', 'graphic-apparel', 'Ready-to-ship graphic hoodies, tees, oversized tees, caps & gym vests', 7),
+  ('Posters', 'posters', 'Wall posters, framed prints, anime, minimalist & quote art prints', 8)
 on conflict (slug) do nothing;
 
 insert into public.products (

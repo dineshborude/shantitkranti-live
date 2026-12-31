@@ -154,6 +154,10 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
           customText: i.customization.customText || '',
           uploadedImageUrl: i.customization.uploadedImageUrl || '',
           uploadedFileName: i.customization.uploadedFileName || '',
+          ...(i.customization.printPlacement ? { printPlacement: i.customization.printPlacement } : {}),
+          ...(i.customization.backCustomText ? { backCustomText: i.customization.backCustomText } : {}),
+          ...(i.customization.backUploadedImageUrl ? { backUploadedImageUrl: i.customization.backUploadedImageUrl } : {}),
+          ...(i.customization.backUploadedFileName ? { backUploadedFileName: i.customization.backUploadedFileName } : {}),
           requestProof: i.customization.requestProof,
           notes: i.customization.notes || '',
         };
@@ -593,8 +597,16 @@ export const OrderSuccessView: React.FC<{
 
   const itemsSummary = order.items
     .map((it) => {
-      const custom = it.customText ? ` [Text: "${it.customText}"]` : '';
-      return `• ${it.title} (${it.variantName}, ${it.size}) × ${it.quantity} — ${formatINR(it.lineTotal)}${custom}`;
+      const details: string[] = [];
+      if (it.printPlacement) {
+        details.push(
+          `Print: ${it.printPlacement === 'both' ? 'Front & Back' : it.printPlacement === 'back' ? 'Back' : 'Front'}`
+        );
+      }
+      if (it.customText) details.push(`Front Text: "${it.customText}"`);
+      if (it.backCustomText) details.push(`Back Text: "${it.backCustomText}"`);
+      const suffix = details.length > 0 ? ` [${details.join(' | ')}]` : '';
+      return `• ${it.title} (${it.variantName}, ${it.size}) × ${it.quantity} — ${formatINR(it.lineTotal)}${suffix}`;
     })
     .join('\n');
 

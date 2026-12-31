@@ -225,12 +225,12 @@ export const GiftSetBuilderView: React.FC<GiftSetBuilderViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
         {/* Left: Live Preview & Box Contents Summary */}
         <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-5">
-          <div className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-zinc-200 bg-[#F4F4F5]">
+          <div className="relative aspect-square rounded-2xl overflow-hidden border border-zinc-200 bg-[#F4F4F5] flex items-center justify-center p-2">
             <img
               src={previewImage}
               alt="Custom corporate and executive gift box preview"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
+              className="max-w-full max-h-full w-full h-full object-contain object-center"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
 

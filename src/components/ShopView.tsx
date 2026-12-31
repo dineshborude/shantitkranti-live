@@ -171,7 +171,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
         <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {[1, 2, 3, 4, 5, 6].map((n) => (
             <div key={n} className="rounded-xl border border-zinc-200 bg-white overflow-hidden animate-pulse">
-              <div className="aspect-[4/3] bg-zinc-200" />
+              <div className="aspect-square bg-zinc-200" />
               <div className="p-4 space-y-3">
                 <div className="h-3 w-20 bg-zinc-200 rounded" />
                 <div className="h-5 w-3/4 bg-zinc-200 rounded" />

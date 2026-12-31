@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Star,
   Trash2,
   X,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ import type {
   OrderStatus,
   PaymentStatus,
   Product,
+  ProductVariant,
   Profile,
   SourceRef,
   StoreSettings,
@@ -64,6 +66,26 @@ const MOCKUP_PRESETS: MockupPreset[] = [
 ];
 
 const NEW_CATEGORY_VALUE = '__new__';
+
+const APPAREL_SIZE_OPTIONS = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', 'Standard'];
+const PRESET_VARIANT_COLORS: { name: string; hex: string }[] = [
+  { name: 'Black', hex: '#18181B' },
+  { name: 'White', hex: '#F8FAFC' },
+  { name: 'Navy Blue', hex: '#0F172A' },
+  { name: 'Royal Blue', hex: '#1D4ED8' },
+  { name: 'Charcoal Grey', hex: '#3F3F46' },
+  { name: 'Grey Melange', hex: '#94A3B8' },
+  { name: 'Maroon', hex: '#7F1D1D' },
+  { name: 'Red', hex: '#DC2626' },
+  { name: 'Forest Green', hex: '#1E3A2F' },
+  { name: 'Olive Green', hex: '#4D5D3B' },
+  { name: 'Sky Blue', hex: '#38BDF8' },
+  { name: 'Beige', hex: '#D6CFC2' },
+  { name: 'Orange', hex: '#EA580C' },
+  { name: 'Yellow', hex: '#EAB308' },
+  { name: 'Pink', hex: '#EC4899' },
+  { name: 'Purple', hex: '#6D28D9' },
+];
 
 interface AdminViewProps {
   profile: Profile | null;
@@ -120,12 +142,19 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [pStock, setPStock] = useState('100');
   const [pMoq, setPMoq] = useState('1');
   const [pImgUrl, setPImgUrl] = useState('');
+  const [pBackImgUrl, setPBackImgUrl] = useState('');
+  const [uploadingTarget, setUploadingTarget] = useState<string | null>(null);
+  const [pVariants, setPVariants] = useState<ProductVariant[]>([]);
+  const [newColorName, setNewColorName] = useState('');
+  const [newColorHex, setNewColorHex] = useState('#18181B');
   const [pDesc, setPDesc] = useState('');
   const [pSpecs, setPSpecs] = useState('');
   const [pTiers, setPTiers] = useState('1:499, 5:429, 20:369');
   const [pCustom, setPCustom] = useState(true);
   const [pFeatured, setPFeatured] = useState(false);
   const [pActive, setPActive] = useState(true);
+  const [pRating, setPRating] = useState('4.8');
+  const [pReviewCount, setPReviewCount] = useState('1');
 
   // Order tracking edits
   const [trackingDrafts, setTrackingDrafts] = useState<Record<string, { courier: string; number: string }>>({});
@@ -319,12 +348,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
     setPStock('100');
     setPMoq('1');
     setPImgUrl('');
+    setPBackImgUrl('');
+    setPVariants([{ name: 'Black', hex: '#18181B', sizes: ['S', 'M', 'L', 'XL', '2XL'] }]);
+    setNewColorName('');
+    setNewColorHex('#18181B');
     setPDesc('');
     setPSpecs('');
     setPTiers('1:499, 5:429, 20:369');
     setPCustom(true);
     setPFeatured(false);
     setPActive(true);
+    setPRating('4.8');
+    setPReviewCount('1');
     setEditorOpen(true);
   };
 
@@ -343,16 +378,39 @@ export const AdminView: React.FC<AdminViewProps> = ({
     setPStock(String(prod.stock));
     setPMoq(String(prod.moq));
     setPImgUrl(prod.image_url);
+    const backFromGallery =
+      Array.isArray(prod.gallery_urls) && prod.gallery_urls.length > 1
+        ? prod.gallery_urls[1] || ''
+        : '';
+    setPBackImgUrl(backFromGallery);
+    setPVariants(
+      Array.isArray(prod.variants) && prod.variants.length > 0
+        ? prod.variants.map((v) => ({
+            name: v.name,
+            hex: v.hex || '#18181B',
+            sizes: Array.isArray(v.sizes) && v.sizes.length > 0 ? [...v.sizes] : ['Standard'],
+            front_image_url: v.front_image_url || '',
+            back_image_url: v.back_image_url || '',
+          }))
+        : [{ name: 'Standard', hex: '#18181B', sizes: ['Standard'] }]
+    );
+    setNewColorName('');
+    setNewColorHex('#18181B');
     setPDesc(prod.description);
     setPSpecs(prod.material_specs);
     setPTiers(prod.tier_pricing.map((t) => `${t.minQty}:${t.price}`).join(', '));
     setPCustom(prod.customizable);
     setPFeatured(prod.is_featured);
     setPActive(prod.is_active);
+    setPRating(String(prod.rating ?? 4.8));
+    setPReviewCount(String(prod.review_count ?? 0));
     setEditorOpen(true);
   };
 
-  const handleProductImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleProductImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    side: 'front' | 'back' = 'front'
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
@@ -360,15 +418,97 @@ export const AdminView: React.FC<AdminViewProps> = ({
       return;
     }
     setUploadingImg(true);
+    setUploadingTarget(side);
     try {
       const url = await uploadImageFile(file, 'product-images');
-      setPImgUrl(url);
-      onToast('success', 'Product image uploaded.');
+      if (side === 'back') {
+        setPBackImgUrl(url);
+        onToast('success', 'Back image uploaded.');
+      } else {
+        setPImgUrl(url);
+        onToast('success', 'Front image uploaded.');
+      }
     } catch (err) {
       onToast('error', err instanceof Error ? err.message : 'Image upload failed.');
     } finally {
       setUploadingImg(false);
+      setUploadingTarget(null);
+      e.target.value = '';
     }
+  };
+
+  const handleVariantImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    idx: number,
+    side: 'front' | 'back'
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onToast('error', 'Select an image file (PNG, JPG, WebP).');
+      return;
+    }
+    const targetKey = `var-${idx}-${side}`;
+    setUploadingTarget(targetKey);
+    try {
+      const url = await uploadImageFile(file, 'product-images');
+      setPVariants((prev) =>
+        prev.map((v, i) =>
+          i === idx
+            ? {
+                ...v,
+                [side === 'front' ? 'front_image_url' : 'back_image_url']: url,
+              }
+            : v
+        )
+      );
+      onToast('success', `${side === 'front' ? 'Front' : 'Back'} image added for color.`);
+    } catch (err) {
+      onToast('error', err instanceof Error ? err.message : 'Image upload failed.');
+    } finally {
+      setUploadingTarget(null);
+      e.target.value = '';
+    }
+  };
+
+  const addVariantColor = (name: string, hex: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      onToast('error', 'Enter a color name first.');
+      return;
+    }
+    if (pVariants.some((v) => v.name.toLowerCase() === trimmed.toLowerCase())) {
+      onToast('info', `${trimmed} is already added.`);
+      return;
+    }
+    const isApparel =
+      pCat === 'apparel' ||
+      pCat === 'graphic-apparel' ||
+      ['hoodie', 'tee', 'cap'].includes(pPreset);
+    setPVariants((prev) => [
+      ...prev,
+      {
+        name: trimmed,
+        hex,
+        sizes: isApparel ? ['S', 'M', 'L', 'XL', '2XL'] : ['Standard'],
+        front_image_url: '',
+        back_image_url: '',
+      },
+    ]);
+    setNewColorName('');
+  };
+
+  const toggleVariantSize = (idx: number, sizeOption: string) => {
+    setPVariants((prev) =>
+      prev.map((v, i) => {
+        if (i !== idx) return v;
+        const exists = v.sizes.includes(sizeOption);
+        const nextSizes = exists
+          ? v.sizes.filter((s) => s !== sizeOption)
+          : APPAREL_SIZE_OPTIONS.filter((s) => s === sizeOption || v.sizes.includes(s));
+        return { ...v, sizes: nextSizes };
+      })
+    );
   };
 
   const parseTiers = (str: string, fallbackPrice: number, moq: number): TierPrice[] => {
@@ -411,6 +551,25 @@ export const AdminView: React.FC<AdminViewProps> = ({
         targetCategorySlug = createdCat.slug;
       }
 
+      const frontUrl = pImgUrl.trim();
+      const backUrl = pBackImgUrl.trim();
+      const galleryUrls = [frontUrl, backUrl].filter(Boolean);
+      const cleanVariants: ProductVariant[] = pVariants
+        .filter((v) => v.name.trim())
+        .map((v) => ({
+          name: v.name.trim(),
+          hex: v.hex || '#18181B',
+          sizes: v.sizes.length > 0 ? v.sizes : ['Standard'],
+          ...(v.front_image_url?.trim() ? { front_image_url: v.front_image_url.trim() } : {}),
+          ...(v.back_image_url?.trim() ? { back_image_url: v.back_image_url.trim() } : {}),
+        }));
+
+      if (cleanVariants.length > 0 && cleanVariants.some((v) => v.sizes.length === 0)) {
+        onToast('error', 'Select at least one available size for each color.');
+        setSavingProduct(false);
+        return;
+      }
+
       await saveProduct({
         id: editingId,
         title: pTitle.trim(),
@@ -423,13 +582,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
         gst_percent: Number(pGst) || 12,
         stock: Math.max(0, parseInt(pStock, 10) || 0),
         moq: moqNum,
-        image_url: pImgUrl.trim(),
+        image_url: frontUrl,
+        gallery_urls: galleryUrls,
+        variants: cleanVariants.length > 0 ? cleanVariants : [{ name: 'Standard', hex: '#18181B', sizes: ['Standard'] }],
         description: pDesc.trim(),
         material_specs: pSpecs.trim(),
         tier_pricing: parseTiers(pTiers, priceNum, moqNum),
         customizable: pPreset === 'none' ? false : pCustom,
         is_featured: pFeatured,
         is_active: pActive,
+        rating: Math.max(0, Math.min(5, Number(pRating) || 0)),
+        review_count: Math.max(0, parseInt(pReviewCount, 10) || 0),
       });
       await onRefreshCatalog();
       setEditorOpen(false);
@@ -661,7 +824,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <tr key={p.id} className="hover:bg-zinc-50/70">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-10 rounded-lg overflow-hidden border border-zinc-200 shrink-0 bg-[#F4F4F5]">
+                        <div className="w-12 h-12 aspect-square rounded-lg overflow-hidden border border-zinc-200 shrink-0 bg-[#F4F4F5] flex items-center justify-center">
                           <ProductVisual src={p.image_url} alt={p.title} preset={p.mockup_preset} />
                         </div>
                         <div className="min-w-0">
@@ -786,9 +949,19 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <div>
                           <span className="font-semibold text-zinc-900">{it.title}</span>
                           <span className="text-zinc-500"> · {it.variantName} · {it.size} × {it.quantity}</span>
+                          {it.printPlacement && (
+                            <span className="inline-block ml-1.5 text-[10px] font-semibold uppercase text-zinc-600 bg-zinc-200/70 px-1.5 py-0.5 rounded">
+                              {it.printPlacement === 'both' ? 'Front & Back Print' : `${it.printPlacement} Print`}
+                            </span>
+                          )}
                           {it.customText && (
                             <span className="block text-orange-700 mt-0.5">
-                              Custom Text: &ldquo;{it.customText}&rdquo;
+                              {it.printPlacement === 'both' ? 'Front Text: ' : 'Custom Text: '}&ldquo;{it.customText}&rdquo;
+                            </span>
+                          )}
+                          {it.backCustomText && (
+                            <span className="block text-orange-700 mt-0.5">
+                              Back Text: &ldquo;{it.backCustomText}&rdquo;
                             </span>
                           )}
                           {it.notes && (
@@ -797,7 +970,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
                           {it.uploadedImageUrl && (
                             <a
                               href={it.uploadedImageUrl}
@@ -805,7 +978,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 text-xs font-semibold text-[#D9480F] hover:underline"
                             >
-                              View Artwork
+                              {it.backUploadedImageUrl ? 'Front Artwork' : 'View Artwork'}
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                          {it.backUploadedImageUrl && (
+                            <a
+                              href={it.backUploadedImageUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#D9480F] hover:underline"
+                            >
+                              Back Artwork
                               <ExternalLink className="w-3 h-3" />
                             </a>
                           )}
@@ -1171,30 +1355,94 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </div>
 
             <form onSubmit={handleSaveProduct} className="mt-5 space-y-4">
-              {/* Direct Image Upload */}
-              <div className="flex flex-col sm:flex-row gap-4 items-start">
-                <div className="w-32 aspect-[4/3] rounded-xl border border-zinc-200 overflow-hidden bg-[#F4F4F5] shrink-0">
-                  <ProductVisual src={pImgUrl} alt={pTitle || 'Preview'} preset={pPreset} />
+              {/* Default Front & Back Product Images */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="rounded-xl border border-zinc-200 bg-[#FAFAFA] p-3 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-zinc-900">Front Image (Main) *</span>
+                    {pImgUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPImgUrl('')}
+                        className="text-[11px] text-red-600 hover:underline"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-20 aspect-square rounded-lg border border-zinc-200 overflow-hidden bg-[#F4F4F5] flex items-center justify-center shrink-0">
+                      <ProductVisual src={pImgUrl} alt={pTitle || 'Front Preview'} preset={pPreset} />
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <label className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-300 bg-white px-3 py-2 text-[11px] font-semibold text-zinc-800 hover:border-zinc-900 w-full min-h-[38px]">
+                        {uploadingImg && uploadingTarget === 'front' ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <ImagePlus className="w-3.5 h-3.5" />
+                        )}
+                        {uploadingImg && uploadingTarget === 'front' ? 'Uploading...' : 'Upload Front'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => void handleProductImageUpload(e, 'front')}
+                          className="sr-only"
+                          disabled={uploadingImg}
+                        />
+                      </label>
+                      <input
+                        type="text"
+                        value={pImgUrl}
+                        onChange={(e) => setPImgUrl(e.target.value)}
+                        placeholder="Or paste Front URL"
+                        className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[11px] min-h-[34px]"
+                      />
+                    </div>
+                  </div>
                 </div>
-                <div className="flex-1 w-full space-y-2">
-                  <label className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-lg border border-dashed border-zinc-300 bg-[#FAFAFA] px-4 py-2.5 text-xs font-semibold text-zinc-800 hover:border-zinc-900 w-full min-h-[42px]">
-                    {uploadingImg ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
-                    {uploadingImg ? 'Uploading to Supabase Storage...' : 'Upload Photo directly from Phone / PC'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleProductImageUpload}
-                      className="sr-only"
-                      disabled={uploadingImg}
-                    />
-                  </label>
-                  <input
-                    type="text"
-                    value={pImgUrl}
-                    onChange={(e) => setPImgUrl(e.target.value)}
-                    placeholder="Or paste image URL (https://...)"
-                    className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-xs min-h-[38px]"
-                  />
+
+                <div className="rounded-xl border border-zinc-200 bg-[#FAFAFA] p-3 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-zinc-900">Back Image (Optional)</span>
+                    {pBackImgUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPBackImgUrl('')}
+                        className="text-[11px] text-red-600 hover:underline"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-20 aspect-square rounded-lg border border-zinc-200 overflow-hidden bg-[#F4F4F5] flex items-center justify-center shrink-0">
+                      <ProductVisual src={pBackImgUrl} alt={pTitle ? `${pTitle} Back` : 'Back Preview'} preset={pPreset} />
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <label className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-300 bg-white px-3 py-2 text-[11px] font-semibold text-zinc-800 hover:border-zinc-900 w-full min-h-[38px]">
+                        {uploadingImg && uploadingTarget === 'back' ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <ImagePlus className="w-3.5 h-3.5" />
+                        )}
+                        {uploadingImg && uploadingTarget === 'back' ? 'Uploading...' : 'Upload Back'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => void handleProductImageUpload(e, 'back')}
+                          className="sr-only"
+                          disabled={uploadingImg}
+                        />
+                      </label>
+                      <input
+                        type="text"
+                        value={pBackImgUrl}
+                        onChange={(e) => setPBackImgUrl(e.target.value)}
+                        placeholder="Or paste Back URL"
+                        className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-[11px] min-h-[34px]"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -1363,6 +1611,349 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     onChange={(e) => setPDesc(e.target.value)}
                     className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
                   />
+                </div>
+
+                {/* Review Stars & Count */}
+                <div className="sm:col-span-2 rounded-xl border border-zinc-200 bg-[#FAFAFA] p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-zinc-900">
+                      Review Stars (shown on product cards &amp; details)
+                    </span>
+                    {Number(pRating) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPRating('0');
+                          setPReviewCount('0');
+                        }}
+                        className="text-[11px] text-zinc-500 hover:text-red-600 hover:underline"
+                      >
+                        Hide stars
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="flex items-center gap-1" role="group" aria-label="Select star rating">
+                      {[1, 2, 3, 4, 5].map((starVal) => {
+                        const active = Number(pRating) >= starVal - 0.25;
+                        return (
+                          <button
+                            key={starVal}
+                            type="button"
+                            onClick={() => setPRating(String(starVal))}
+                            aria-label={`${starVal} star${starVal > 1 ? 's' : ''}`}
+                            className="p-1 rounded-md hover:bg-amber-50 transition-colors"
+                          >
+                            <Star
+                              className={`w-5 h-5 ${
+                                active
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'fill-zinc-200 text-zinc-300'
+                              }`}
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="prod-rating" className="text-[11px] font-medium text-zinc-600">
+                        Rating (0–5)
+                      </label>
+                      <input
+                        id="prod-rating"
+                        type="number"
+                        min={0}
+                        max={5}
+                        step={0.1}
+                        value={pRating}
+                        onChange={(e) => setPRating(e.target.value)}
+                        className="w-20 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-mono tabular-nums min-h-[36px]"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="prod-review-count" className="text-[11px] font-medium text-zinc-600">
+                        Reviews Count
+                      </label>
+                      <input
+                        id="prod-review-count"
+                        type="number"
+                        min={0}
+                        value={pReviewCount}
+                        onChange={(e) => setPReviewCount(e.target.value)}
+                        className="w-24 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-mono tabular-nums min-h-[36px]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Colors, Per-Color Front/Back Photos & Available Sizes */}
+                <div className="sm:col-span-2 rounded-xl border border-zinc-200 bg-[#FAFAFA] p-4 space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-bold text-zinc-900">
+                        Colors, Front/Back Images &amp; Available Sizes
+                      </h3>
+                      <p className="text-[11px] text-zinc-500 mt-0.5">
+                        Add each color and select only the sizes stocked for that color. Upload optional color-specific front/back images.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Quick Add Preset Colors */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {PRESET_VARIANT_COLORS.map((preset) => {
+                      const added = pVariants.some(
+                        (v) => v.name.toLowerCase() === preset.name.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={preset.name}
+                          type="button"
+                          disabled={added}
+                          onClick={() => addVariantColor(preset.name, preset.hex)}
+                          className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                            added
+                              ? 'border-zinc-200 bg-zinc-100 text-zinc-400 cursor-not-allowed'
+                              : 'border-zinc-300 bg-white text-zinc-800 hover:border-zinc-900'
+                          }`}
+                        >
+                          <span
+                            className="w-3 h-3 rounded-full border border-zinc-400 shrink-0"
+                            style={{ backgroundColor: preset.hex }}
+                          />
+                          {added ? preset.name : `+ ${preset.name}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Custom Color Input */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="color"
+                      value={newColorHex}
+                      onChange={(e) => setNewColorHex(e.target.value)}
+                      aria-label="Custom color swatch"
+                      className="w-10 h-9 rounded-lg border border-zinc-300 bg-white cursor-pointer p-0.5"
+                    />
+                    <input
+                      type="text"
+                      value={newColorName}
+                      onChange={(e) => setNewColorName(e.target.value)}
+                      placeholder="Custom color name (e.g. Bottle Green)"
+                      className="flex-1 min-w-[180px] rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs min-h-[38px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => addVariantColor(newColorName, newColorHex)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-semibold text-white hover:bg-zinc-800 min-h-[38px]"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add Color
+                    </button>
+                  </div>
+
+                  {/* Configured Color Rows */}
+                  <div className="space-y-3">
+                    {pVariants.map((variant, idx) => (
+                      <div
+                        key={`${variant.name}-${idx}`}
+                        className="rounded-xl border border-zinc-200 bg-white p-3.5 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <input
+                            type="color"
+                            value={variant.hex}
+                            onChange={(e) =>
+                              setPVariants((prev) =>
+                                prev.map((v, i) => (i === idx ? { ...v, hex: e.target.value } : v))
+                              )
+                            }
+                            aria-label={`${variant.name} hex color`}
+                            className="w-8 h-8 rounded-md border border-zinc-300 bg-white cursor-pointer p-0.5 shrink-0"
+                          />
+                          <input
+                            type="text"
+                            value={variant.name}
+                            onChange={(e) =>
+                              setPVariants((prev) =>
+                                prev.map((v, i) => (i === idx ? { ...v, name: e.target.value } : v))
+                              )
+                            }
+                            className="flex-1 min-w-[130px] rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-semibold text-zinc-900"
+                          />
+                          <span className="text-[11px] font-mono text-zinc-500">
+                            {variant.sizes.length} size{variant.sizes.length === 1 ? '' : 's'}
+                          </span>
+                          {pVariants.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPVariants((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="p-1.5 rounded-lg text-zinc-400 hover:text-red-600 hover:bg-red-50"
+                              aria-label={`Remove ${variant.name}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Available Sizes for this Color */}
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-medium text-zinc-600">
+                              Available Sizes for {variant.name || 'this color'}
+                            </span>
+                            <div className="flex items-center gap-2 text-[11px]">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPVariants((prev) =>
+                                    prev.map((v, i) =>
+                                      i === idx
+                                        ? { ...v, sizes: ['S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'] }
+                                        : v
+                                    )
+                                  )
+                                }
+                                className="font-medium text-zinc-700 hover:text-zinc-900 hover:underline"
+                              >
+                                S–4XL
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPVariants((prev) =>
+                                    prev.map((v, i) => (i === idx ? { ...v, sizes: [] } : v))
+                                  )
+                                }
+                                className="text-zinc-400 hover:text-red-600 hover:underline"
+                              >
+                                Clear
+                              </button>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {APPAREL_SIZE_OPTIONS.map((sz) => {
+                              const active = variant.sizes.includes(sz);
+                              return (
+                                <button
+                                  key={sz}
+                                  type="button"
+                                  onClick={() => toggleVariantSize(idx, sz)}
+                                  className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors min-w-[38px] ${
+                                    active
+                                      ? 'border-zinc-900 bg-zinc-900 text-white'
+                                      : 'border-zinc-200 bg-[#FAFAFA] text-zinc-500 hover:border-zinc-400'
+                                  }`}
+                                >
+                                  {sz}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Optional Color-Specific Front & Back Image */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-zinc-100">
+                          <div className="flex items-center gap-2">
+                            {variant.front_image_url ? (
+                              <div className="w-10 h-10 aspect-square rounded-md border border-zinc-200 bg-[#F4F4F5] flex items-center justify-center p-1 overflow-hidden shrink-0">
+                                <img
+                                  src={variant.front_image_url}
+                                  alt={`${variant.name} front`}
+                                  className="max-w-full max-h-full w-full h-full object-contain object-center"
+                                />
+                              </div>
+                            ) : (
+                              <div
+                                className="w-10 h-10 rounded-md border border-zinc-200 shrink-0 flex items-center justify-center text-[9px] font-mono text-zinc-400"
+                                style={{ backgroundColor: `${variant.hex}1A` }}
+                              >
+                                Front
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0 flex gap-1.5">
+                              <input
+                                type="text"
+                                value={variant.front_image_url || ''}
+                                onChange={(e) =>
+                                  setPVariants((prev) =>
+                                    prev.map((v, i) =>
+                                      i === idx ? { ...v, front_image_url: e.target.value } : v
+                                    )
+                                  )
+                                }
+                                placeholder="Color front image URL"
+                                className="flex-1 min-w-0 rounded-md border border-zinc-300 px-2 py-1 text-[11px]"
+                              />
+                              <label className="cursor-pointer rounded-md border border-zinc-300 bg-[#FAFAFA] px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 inline-flex items-center shrink-0">
+                                {uploadingTarget === `var-${idx}-front` ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <ImagePlus className="w-3 h-3" />
+                                )}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(e) => void handleVariantImageUpload(e, idx, 'front')}
+                                  className="sr-only"
+                                />
+                              </label>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {variant.back_image_url ? (
+                              <div className="w-10 h-10 aspect-square rounded-md border border-zinc-200 bg-[#F4F4F5] flex items-center justify-center p-1 overflow-hidden shrink-0">
+                                <img
+                                  src={variant.back_image_url}
+                                  alt={`${variant.name} back`}
+                                  className="max-w-full max-h-full w-full h-full object-contain object-center"
+                                />
+                              </div>
+                            ) : (
+                              <div
+                                className="w-10 h-10 rounded-md border border-zinc-200 shrink-0 flex items-center justify-center text-[9px] font-mono text-zinc-400"
+                                style={{ backgroundColor: `${variant.hex}1A` }}
+                              >
+                                Back
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0 flex gap-1.5">
+                              <input
+                                type="text"
+                                value={variant.back_image_url || ''}
+                                onChange={(e) =>
+                                  setPVariants((prev) =>
+                                    prev.map((v, i) =>
+                                      i === idx ? { ...v, back_image_url: e.target.value } : v
+                                    )
+                                  )
+                                }
+                                placeholder="Color back image URL"
+                                className="flex-1 min-w-0 rounded-md border border-zinc-300 px-2 py-1 text-[11px]"
+                              />
+                              <label className="cursor-pointer rounded-md border border-zinc-300 bg-[#FAFAFA] px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 inline-flex items-center shrink-0">
+                                {uploadingTarget === `var-${idx}-back` ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <ImagePlus className="w-3 h-3" />
+                                )}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(e) => void handleVariantImageUpload(e, idx, 'back')}
+                                  className="sr-only"
+                                />
+                              </label>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
 

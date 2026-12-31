@@ -97,7 +97,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 const lineTotal = unitPrice * item.quantity;
                 return (
                   <div key={item.id} className="py-4 flex gap-3.5">
-                    <div className="w-20 h-20 rounded-lg overflow-hidden border border-zinc-200 shrink-0 bg-[#F4F4F5]">
+                    <div className="w-20 h-20 aspect-square rounded-lg overflow-hidden border border-zinc-200 shrink-0 bg-[#F4F4F5] flex items-center justify-center">
                       <ProductVisual
                         src={item.customization.uploadedImageUrl || item.image_url}
                         alt={item.title}
@@ -122,10 +122,29 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         {item.variantName} · {item.size}
                       </p>
                       {item.customization.mode === 'custom' &&
-                        (item.customization.customText || item.customization.uploadedFileName) && (
-                          <p className="mt-1 text-[11px] text-orange-700 font-medium truncate">
-                            Custom: {item.customization.customText || item.customization.uploadedFileName}
-                          </p>
+                        (item.customization.printPlacement ||
+                          item.customization.customText ||
+                          item.customization.uploadedFileName ||
+                          item.customization.backCustomText ||
+                          item.customization.backUploadedFileName) && (
+                          <div className="mt-1 space-y-0.5 text-[11px] text-orange-700 font-medium">
+                            {item.customization.printPlacement && (
+                              <p className="text-zinc-600 font-semibold">
+                                Print: {item.customization.printPlacement === 'both' ? 'Front & Back' : item.customization.printPlacement === 'back' ? 'Back Only' : 'Front Only'}
+                              </p>
+                            )}
+                            {(item.customization.customText || item.customization.uploadedFileName) && (
+                              <p className="truncate">
+                                {item.customization.printPlacement === 'both' ? 'Front: ' : 'Custom: '}
+                                {item.customization.customText || item.customization.uploadedFileName}
+                              </p>
+                            )}
+                            {(item.customization.backCustomText || item.customization.backUploadedFileName) && (
+                              <p className="truncate">
+                                Back: {item.customization.backCustomText || item.customization.backUploadedFileName}
+                              </p>
+                            )}
+                          </div>
                         )}
                       {item.customization.notes && (
                         <p className="mt-0.5 text-[11px] text-zinc-500 line-clamp-2">

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Star } from 'lucide-react';
 import type { Product } from '../types/store';
 import { formatINR, getSourceInitials } from '../lib/supabase';
 import { ProductVisual } from './ProductVisual';
@@ -20,7 +21,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect }) =
       onClick={() => onSelect(product.slug)}
       className="group text-left flex flex-col bg-white rounded-xl border border-zinc-200/80 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:ring-offset-2"
     >
-      <div className="relative aspect-[4/3] w-full bg-[#F4F4F5] overflow-hidden">
+      <div className="relative aspect-square w-full bg-[#F4F4F5] flex items-center justify-center overflow-hidden">
         <ProductVisual
           src={product.image_url}
           alt={product.title}
@@ -48,6 +49,43 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect }) =
         <h3 className="mt-1.5 text-[15px] font-semibold text-zinc-900 leading-snug line-clamp-2 font-display">
           {product.title}
         </h3>
+
+        {Number(product.rating) > 0 && (
+          <div
+            className="mt-1.5 flex items-center gap-1.5"
+            aria-label={`Rated ${Number(product.rating).toFixed(1)} out of 5 stars`}
+          >
+            <div className="flex items-center gap-0.5">
+              {[1, 2, 3, 4, 5].map((starIdx) => {
+                const fillPct = Math.max(
+                  0,
+                  Math.min(100, (Number(product.rating) - (starIdx - 1)) * 100)
+                );
+                return (
+                  <span key={starIdx} className="relative inline-block w-3.5 h-3.5 shrink-0">
+                    <Star className="w-3.5 h-3.5 text-zinc-300 fill-zinc-200" />
+                    {fillPct > 0 && (
+                      <span
+                        className="absolute inset-0 overflow-hidden"
+                        style={{ width: `${fillPct}%` }}
+                      >
+                        <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                      </span>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+            <span className="text-[11px] font-semibold text-zinc-700 font-mono tabular-nums">
+              {Number(product.rating).toFixed(1)}
+            </span>
+            {product.review_count > 0 && (
+              <span className="text-[11px] text-zinc-400 font-mono tabular-nums">
+                ({product.review_count})
+              </span>
+            )}
+          </div>
+        )}
 
         {product.variants.length > 0 && (
           <div className="mt-2.5 flex items-center gap-1.5">

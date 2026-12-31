@@ -238,13 +238,15 @@ export default function App() {
             />
           </button>
 
-          {/* Zone 2: 5 concise single-line nav links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-zinc-600">
+          {/* Zone 2: Concise single-line nav links */}
+          <nav className="hidden md:flex items-center gap-3.5 lg:gap-5 text-sm font-medium text-zinc-600">
             <button
               type="button"
               onClick={() => navigate({ view: 'shop' })}
               className={`hover:text-zinc-900 transition-colors whitespace-nowrap shrink-0 ${
-                route.view === 'shop' ? 'text-zinc-900 underline underline-offset-8 decoration-[#D9480F] decoration-2' : ''
+                route.view === 'shop' && !route.category
+                  ? 'text-zinc-900 underline underline-offset-8 decoration-[#D9480F] decoration-2'
+                  : ''
               }`}
             >
               Shop
@@ -252,16 +254,35 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigate({ view: 'shop', category: 'apparel' })}
-              className="hover:text-zinc-900 transition-colors whitespace-nowrap shrink-0"
+              className={`hover:text-zinc-900 transition-colors whitespace-nowrap shrink-0 ${
+                route.view === 'shop' && route.category === 'apparel'
+                  ? 'text-zinc-900 underline underline-offset-8 decoration-[#D9480F] decoration-2'
+                  : ''
+              }`}
             >
               Apparel
             </button>
             <button
               type="button"
               onClick={() => navigate({ view: 'shop', category: 'drinkware' })}
-              className="hover:text-zinc-900 transition-colors whitespace-nowrap shrink-0"
+              className={`hover:text-zinc-900 transition-colors whitespace-nowrap shrink-0 ${
+                route.view === 'shop' && route.category === 'drinkware'
+                  ? 'text-zinc-900 underline underline-offset-8 decoration-[#D9480F] decoration-2'
+                  : ''
+              }`}
             >
               Gifts
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'shop', category: 'posters' })}
+              className={`hover:text-zinc-900 transition-colors whitespace-nowrap shrink-0 ${
+                route.view === 'shop' && route.category === 'posters'
+                  ? 'text-zinc-900 underline underline-offset-8 decoration-[#D9480F] decoration-2'
+                  : ''
+              }`}
+            >
+              Posters
             </button>
             <button
               type="button"
@@ -271,6 +292,17 @@ export default function App() {
               }`}
             >
               Corporate
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'shop', category: 'graphic-apparel' })}
+              className={`hover:text-zinc-900 transition-colors whitespace-nowrap shrink-0 ${
+                route.view === 'shop' && route.category === 'graphic-apparel'
+                  ? 'text-zinc-900 underline underline-offset-8 decoration-[#D9480F] decoration-2'
+                  : ''
+              }`}
+            >
+              Ready-Made Collection
             </button>
             <button
               type="button"

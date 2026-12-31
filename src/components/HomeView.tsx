@@ -112,12 +112,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ products, categories, loadin
               onClick={() => onNavigate({ view: 'shop', category: item.slug })}
               className="group flex items-center gap-3.5 rounded-xl border border-zinc-200/80 bg-[#FAFAFA] p-2.5 text-left hover:bg-white hover:shadow-sm transition-all min-h-[72px]"
             >
-              <div className="w-14 h-14 rounded-lg overflow-hidden bg-zinc-200 shrink-0">
+              <div className="w-14 h-14 aspect-square rounded-lg overflow-hidden bg-[#F4F4F5] flex items-center justify-center p-2 shrink-0">
                 <img
                   src={item.img}
                   alt={item.label}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  className="max-w-full max-h-full w-full h-full object-contain object-center group-hover:scale-105 transition-transform duration-300"
                 />
               </div>
               <div className="min-w-0">
@@ -183,7 +183,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ products, categories, loadin
             <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {[1, 2, 3, 4, 5, 6].map((n) => (
                 <div key={n} className="rounded-xl border border-zinc-200 bg-white overflow-hidden animate-pulse">
-                  <div className="aspect-[4/3] bg-zinc-200" />
+                  <div className="aspect-square bg-zinc-200" />
                   <div className="p-4 space-y-3">
                     <div className="h-3 w-24 bg-zinc-200 rounded" />
                     <div className="h-5 w-3/4 bg-zinc-200 rounded" />
